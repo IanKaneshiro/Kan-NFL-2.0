@@ -11,6 +11,7 @@ const TABS: Array<{
   icon?: (props: { active: boolean }) => React.ReactNode;
 }> = [
   { href: "/picks", label: "Picks", icon: IconWhistle },
+  { href: "/live", label: "Live", icon: IconLive },
   { href: "/trends", label: "Trends", icon: IconChart },
   { href: "/leaderboard", label: "Board", icon: IconTrophy },
   { href: "/account", label: "You" },
@@ -74,6 +75,7 @@ export function Nav({
 
           <div className="hidden items-center gap-1 md:flex">
             {isLoggedIn && desktopLink("/picks", "Picks")}
+            {isLoggedIn && desktopLink("/live", "Live")}
             {isLoggedIn && desktopLink("/trends", "Trends")}
             {isLoggedIn && desktopLink("/leaderboard", "Leaderboard")}
             {isLoggedIn && desktopLink("/account", "Account")}
@@ -131,7 +133,7 @@ export function Nav({
           className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-800 bg-gray-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
           aria-label="Primary"
         >
-          <div className="grid grid-cols-4">
+          <div className="grid grid-cols-5">
             {TABS.map((tab) => {
               const active = isActive(tab.href);
               const Icon = tab.icon;
@@ -198,3 +200,16 @@ function IconTrophy({ active }: { active: boolean }) {
   );
 }
 
+
+function IconLive({ active }: { active: boolean }) {
+  return (
+    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={active ? "text-emerald-400" : ""}
+        d="M3 6h18v12H3zM12 6v12M7 9v6m10-6v6"
+      />
+    </svg>
+  );
+}
