@@ -52,6 +52,12 @@ npm run build
 6. Rare wrong score: Admin → pick a week → **Override winner** from that week’s game list (`AWAY @ HOME`); choose Home, Away, or Clear
 7. Before first deploy with existing users, check for duplicate `display_name` values — `db:apply` logs a warning and continues if any exist
 
+## Grok Build
+
+The same app can be published on Grok Build as a public site. Brothers still sign in at `/login`. Keep using the existing Render Postgres database: paste Render's **External Database URL** into `KAN_NFL_DATABASE_URL` (Grok Build reserves the name `DATABASE_URL`). External Render hosts need SSL; the app turns that on for hostnames with a dot. Render deploys keep using `DATABASE_URL` from `render.yaml` and are unchanged.
+
+On boot the server applies the schema if needed. Set `SEASON_YEAR` (defaults to the current UTC year). `NFL_SYNC_MIN_INTERVAL_SEC` and `NFL_SYNC_FAIL_RETRY_SEC` default to `900` and `60`.
+
 ## Render
 
 1. Blueprint: `render.yaml` (or Web Service + Postgres)

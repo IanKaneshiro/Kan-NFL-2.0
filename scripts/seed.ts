@@ -4,10 +4,13 @@ import { createSetupToken } from "../src/auth/setup-token";
 import { getDb, resetDbCache, schemaTables } from "../src/db";
 import { ensureCommissioner } from "../src/db/ensure-commissioner";
 import { newId } from "../src/domain/ids";
+import { resolveDatabaseUrl } from "../src/db/dialect";
 
 async function main() {
-  if (!process.env.DATABASE_URL) {
+  if (!process.env.DATABASE_URL && !process.env.KAN_NFL_DATABASE_URL) {
     process.env.DATABASE_URL = "file:./data/local.db";
+  } else if (!process.env.DATABASE_URL) {
+    process.env.DATABASE_URL = resolveDatabaseUrl();
   }
   if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
     process.env.SESSION_SECRET = "dev-only-session-secret-min-32-chars!!";
