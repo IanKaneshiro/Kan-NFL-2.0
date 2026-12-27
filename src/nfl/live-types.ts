@@ -59,6 +59,11 @@ export type LivePlay = {
   endYardLine: number | null;
   startDownDistanceText: string | null;
   yards: number | null;
+  /**
+   * Receptions only. ESPN sends it in the game summary's play-by-play, not on
+   * the scoreboard's last play.
+   */
+  yardsAfterCatch: number | null;
   scoringPlay: boolean;
   isTurnover: boolean;
   isPenalty: boolean;

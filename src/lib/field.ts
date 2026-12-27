@@ -27,6 +27,16 @@ export function firstDownYardLine(
   return Math.min(100, Math.max(0, target));
 }
 
+/** Where a pass was caught: the end of the play, minus the yards after catch. */
+export function catchYardLine(
+  endYardLine: number,
+  yardsAfterCatch: number,
+  offenseIsHome: boolean,
+): number {
+  const spot = endYardLine - attackDirection(offenseIsHome) * yardsAfterCatch;
+  return Math.min(100, Math.max(0, spot));
+}
+
 /** The 20 yards in front of the goal the offense is attacking, as [lo, hi]. */
 export function redZoneRange(offenseIsHome: boolean): [number, number] {
   return offenseIsHome ? [80, 100] : [0, 20];

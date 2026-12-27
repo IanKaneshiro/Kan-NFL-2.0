@@ -1,12 +1,15 @@
 import { TeamLogo } from "@/components/team-logo";
 import {
   END_ZONE_PCT,
+  catchYardLine,
   fieldX,
   firstDownYardLine,
   paintedYardNumber,
   redZoneRange,
 } from "@/lib/field";
 import type { LivePlay, LiveTeam } from "@/nfl/live-types";
+
+export const YAC_COLOR = "#34d399";
 
 const TEN_YARD_LINES = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 const FIVE_YARD_LINES = [5, 15, 25, 35, 45, 55, 65, 75, 85, 95];
@@ -143,6 +146,21 @@ export function LiveField({
       ? "#fbbf24"
       : "#ffffff";
 
+  // A catch with yards after it: the pass flies to the catch spot, then the
+  // run after the catch is drawn along the turf.
+  const yac = lastPlay?.yardsAfterCatch ?? 0;
+  const playByHome = lastPlay?.teamId === home.id;
+  const catchX =
+    arrow &&
+    lastPlay?.endYardLine != null &&
+    yac > 0 &&
+    (playByHome || lastPlay.teamId === away.id)
+      ? fieldX(catchYardLine(lastPlay.endYardLine, yac, playByHome))
+      : null;
+  const airTo = catchX ?? arrow?.to ?? 0;
+  const hasAir = arrow != null && Math.abs(airTo - arrow.from) > 0.3;
+  const headColor = catchX != null ? YAC_COLOR : arrowColor;
+
   const playingField = {
     left: `${END_ZONE_PCT}%`,
     width: `${100 - 2 * END_ZONE_PCT}%`,
@@ -261,25 +279,46 @@ export function LiveField({
             preserveAspectRatio="none"
             aria-hidden
           >
-            <path
-              d={`M ${arrow.from} 78 Q ${(arrow.from + arrow.to) / 2} ${compact ? 55 : 50} ${arrow.to} 78`}
-              fill="none"
-              stroke={arrowColor}
-              strokeWidth={2.5}
-              strokeDasharray={
-                lastPlay?.type?.toLowerCase().includes("pass")
-                  ? "5 3"
-                  : undefined
-              }
-              vectorEffect="non-scaling-stroke"
-              strokeLinecap="round"
-            />
+            {hasAir && (
+              <path
+                d={`M ${arrow.from} 78 Q ${(arrow.from + airTo) / 2} ${compact ? 55 : 50} ${airTo} 78`}
+                fill="none"
+                stroke={arrowColor}
+                strokeWidth={2.5}
+                strokeDasharray={
+                  catchX != null ||
+                  lastPlay?.type?.toLowerCase().includes("pass")
+                    ? "5 3"
+                    : undefined
+                }
+                vectorEffect="non-scaling-stroke"
+                strokeLinecap="round"
+              />
+            )}
+            {catchX != null && (
+              <path
+                d={`M ${catchX} 78 L ${arrow.to} 78`}
+                fill="none"
+                stroke={YAC_COLOR}
+                strokeWidth={3.5}
+                vectorEffect="non-scaling-stroke"
+                strokeLinecap="round"
+              />
+            )}
           </svg>
+        )}
+        {catchX != null && (
+          <span
+            className="absolute top-[78%] h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+            style={{ left: `${catchX}%`, boxShadow: `0 0 0 2px ${YAC_COLOR}` }}
+            title="Catch"
+            aria-hidden
+          />
         )}
         {arrow && (
           <span
             className="absolute top-[78%] -translate-x-1/2 -translate-y-1/2 text-[10px] leading-none drop-shadow"
-            style={{ left: `${arrow.to}%`, color: arrowColor }}
+            style={{ left: `${arrow.to}%`, color: headColor }}
             aria-hidden
           >
             {arrow.to > arrow.from ? "▶" : "◀"}
@@ -288,13 +327,16 @@ export function LiveField({
         {arrow &&
           !compact &&
           lastPlay?.yards != null &&
-          lastPlay.yards !== 0 && (
+          (lastPlay.yards !== 0 || catchX != null) && (
             <span
               className="absolute top-[44%] -translate-x-1/2 -translate-y-full rounded bg-gray-950/85 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white ring-1 ring-white/20"
               style={{ left: `${(arrow.from + arrow.to) / 2}%` }}
             >
               {lastPlay.yards > 0 ? "+" : ""}
               {lastPlay.yards} yds
+              {catchX != null && (
+                <span style={{ color: YAC_COLOR }}> · {yac} YAC</span>
+              )}
             </span>
           )}
 
@@ -334,6 +376,15 @@ export function LiveField({
           {arrow && (
             <span className="flex items-center gap-1">
               <span style={{ color: arrowColor }}>⤳</span> Last play
+            </span>
+          )}
+          {catchX != null && (
+            <span className="flex items-center gap-1">
+              <span
+                className="h-[3px] w-4 rounded-full"
+                style={{ background: YAC_COLOR }}
+              />{" "}
+              After the catch
             </span>
           )}
         </div>

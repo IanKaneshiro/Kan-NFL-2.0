@@ -126,6 +126,7 @@ describe("mapEspnLiveScoreboard", () => {
       startYardLine: 8,
       endYardLine: 5,
       yards: 3,
+      yardsAfterCatch: null,
     });
   });
 
@@ -323,6 +324,77 @@ describe("mapEspnGameSummary", () => {
         ],
       },
     ]);
+  });
+
+  it("keeps yards after catch on receptions, but not on nullified plays", () => {
+    const detail = mapEspnGameSummary("1", {
+      drives: {
+        previous: [
+          {
+            id: "d1",
+            team: { id: "18" },
+            plays: [
+              play("p1", {
+                type: { text: "Pass Reception" },
+                statYardage: 9,
+                yardsAfterCatch: 6,
+              }),
+              play("p2", { type: { text: "Rush" }, statYardage: 4 }),
+              play("p3", {
+                type: { text: "Penalty" },
+                isPenalty: true,
+                statYardage: 37,
+                yardsAfterCatch: 12,
+              }),
+            ],
+          },
+        ],
+      },
+    });
+    const plays = detail.previousDrives[0].plays;
+    expect(plays.map((p) => p.yardsAfterCatch)).toEqual([6, null, null]);
+  });
+
+  it("totals each team's yards after catch next to passing yards", () => {
+    const catchBy = (id: string, teamId: string, yac: number) =>
+      play(id, {
+        type: { text: "Pass Reception" },
+        start: { yardLine: 50, team: { id: teamId } },
+        yardsAfterCatch: yac,
+      });
+    const teamStats = (teamId: string) => ({
+      team: { id: teamId },
+      statistics: [
+        { label: "Total Yards", displayValue: "300" },
+        { label: "Passing", displayValue: "200" },
+        { label: "Rushing", displayValue: "100" },
+      ],
+    });
+    const detail = mapEspnGameSummary("1", {
+      boxscore: { teams: [teamStats("18"), teamStats("29")] },
+      drives: {
+        current: { id: "d3", team: { id: "18" }, plays: [catchBy("p3", "18", 4)] },
+        previous: [
+          { id: "d1", team: { id: "18" }, plays: [catchBy("p1", "18", 7)] },
+          { id: "d2", team: { id: "29" }, plays: [play("p2")] },
+          { id: "d3", team: { id: "18" }, plays: [catchBy("p3", "18", 4)] },
+        ],
+      },
+    });
+    const stats = (teamId: string) =>
+      detail.box.find((b) => b.teamId === teamId)!.stats.map((s) => s.label);
+    expect(stats("18")).toEqual([
+      "Total Yards",
+      "Passing",
+      "Yards After Catch",
+      "Rushing",
+    ]);
+    const yac = (teamId: string) =>
+      detail.box
+        .find((b) => b.teamId === teamId)!
+        .stats.find((s) => s.label === "Yards After Catch")?.value;
+    expect(yac("18")).toBe("11");
+    expect(yac("29")).toBe("0");
   });
 
   it("handles a game with no drives", () => {
