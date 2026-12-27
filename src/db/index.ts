@@ -4,7 +4,13 @@ import { drizzle as drizzlePg, type PostgresJsDatabase } from "drizzle-orm/postg
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import postgres from "postgres";
-import { isSqliteUrl, sqliteFilePath } from "./dialect";
+import {
+  isSqliteUrl,
+  normalizeDatabaseUrl,
+  postgresClientOptions,
+  resolveDatabaseUrl,
+  sqliteFilePath,
+} from "./dialect";
 import * as pgSchema from "./schema";
 import * as sqliteSchema from "./schema.sqlite";
 
@@ -15,11 +21,14 @@ const globalForDb = globalThis as unknown as {
   db: any | undefined;
 };
 
-export function normalizeDatabaseUrl(url: string): string {
-  return url.replace(/^postgres:\/\//, "postgresql://");
-}
-
-export { isSqliteUrl, sqliteFilePath } from "./dialect";
+export {
+  isSqliteUrl,
+  sqliteFilePath,
+  resolveDatabaseUrl,
+  normalizeDatabaseUrl,
+  postgresSslOption,
+  postgresClientOptions,
+} from "./dialect";
 
 export function toLibsqlUrl(url: string): string {
   const file = sqliteFilePath(url);
@@ -29,17 +38,18 @@ export function toLibsqlUrl(url: string): string {
 }
 
 function createPgDb() {
-  const raw = process.env.DATABASE_URL;
-  if (!raw) throw new Error("DATABASE_URL is not set");
+  const raw = resolveDatabaseUrl();
   if (!globalForDb.pgClient) {
-    globalForDb.pgClient = postgres(normalizeDatabaseUrl(raw), { max: 10 });
+    globalForDb.pgClient = postgres(
+      normalizeDatabaseUrl(raw),
+      postgresClientOptions(raw, 10),
+    );
   }
   return drizzlePg(globalForDb.pgClient, { schema: pgSchema });
 }
 
 function createSqliteDb() {
-  const raw = process.env.DATABASE_URL;
-  if (!raw) throw new Error("DATABASE_URL is not set");
+  const raw = resolveDatabaseUrl();
   if (!globalForDb.libsql) {
     globalForDb.libsql = createClient({ url: toLibsqlUrl(raw) });
   }

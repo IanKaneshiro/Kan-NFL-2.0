@@ -33,7 +33,7 @@ npm run dev
 ```
 
 - Login: http://localhost:3000/login  
-  - Commissioner (seed): `iandkaneshiro@gmail.com` / `changeme` (or `SEED_COMMISSIONER_PASSWORD`)
+  - Commissioner (seed): `iandkaneshiro@gmail.com`. Set `SEED_COMMISSIONER_PASSWORD` in `.env` before the first seed if that account has no password yet.
   - Seed prints `/setup?token=…` links for sample brothers
 - Health: http://localhost:3000/api/health
 
@@ -52,13 +52,19 @@ npm run build
 6. Rare wrong score: Admin → pick a week → **Override winner** from that week’s game list (`AWAY @ HOME`); choose Home, Away, or Clear
 7. Before first deploy with existing users, check for duplicate `display_name` values — `db:apply` logs a warning and continues if any exist
 
+## Grok Build
+
+The same app can be published on Grok Build as a public site. Brothers still sign in at `/login`. Keep using the existing Render Postgres database: paste Render's **External Database URL** into `KAN_NFL_DATABASE_URL` (Grok Build reserves the name `DATABASE_URL`). External Render hosts need SSL; the app turns that on for hostnames with a dot. Render deploys keep using `DATABASE_URL` from `render.yaml` and are unchanged.
+
+On boot the server applies the schema if needed. Set `SEASON_YEAR` (defaults to the current UTC year). `NFL_SYNC_MIN_INTERVAL_SEC` and `NFL_SYNC_FAIL_RETRY_SEC` default to `900` and `60`.
+
 ## Render
 
 1. Blueprint: `render.yaml` (or Web Service + Postgres)
 2. Build: `npm ci --include=dev && npm run build` · Start: `npm run db:apply && npm run seed && npm run start` · Health: `/api/health`
 3. **Keep-alive (Render sleep):** free web services spin down after idle. Set an external HTTP monitor (UptimeRobot or cron-job.org) for `https://<service>.onrender.com/api/health` every **5 minutes** — that is the reliable option. Optional: add repo secret `KEEPALIVE_URL` (same URL) for the scheduled GitHub Action in `.github/workflows/keep-alive.yml` (`*/10` cron + manual dispatch). GitHub cron is **not** minute-accurate; do not rely on it alone.
 4. Set `SEASON_YEAR` and confirm `SESSION_SECRET` / `DATABASE_URL`
-5. Seed runs on boot (idempotent). First login: `iandkaneshiro@gmail.com` / `changeme`, then **Account → Change password**. If start command is set in the Render dashboard, update it to match step 2.
+5. Seed runs on boot (idempotent). Existing commissioner passwords are left unchanged. If start command is set in the Render dashboard, update it to match step 2.
 
 ## Stack
 
