@@ -13,7 +13,11 @@ async function main() {
     process.env.DATABASE_URL = resolveDatabaseUrl();
   }
   if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
-    process.env.SESSION_SECRET = "dev-only-session-secret-min-32-chars!!";
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    process.env.SESSION_SECRET = Array.from(bytes, (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
   }
 
   resetDbCache();

@@ -4,9 +4,6 @@ import { newId } from "../domain/ids";
 import { getDb, schemaTables } from "./index";
 
 const LEGACY_COMMISSIONER_EMAIL = "commissioner@example.com";
-/** One deploy only: set commissioner password to changeme, then never again. */
-export const COMMISSIONER_PASSWORD_RESET_TOKEN =
-  "commissioner-pw-reset-2026-09-06";
 
 export function commissionerSeedEmail() {
   return (
@@ -16,8 +13,10 @@ export function commissionerSeedEmail() {
     .toLowerCase();
 }
 
-export function commissionerSeedPassword() {
-  return process.env.SEED_COMMISSIONER_PASSWORD || "changeme";
+/** Optional bootstrap password. Never fall back to a shipped default. */
+export function commissionerSeedPassword(): string | null {
+  const password = process.env.SEED_COMMISSIONER_PASSWORD?.trim() ?? "";
+  return password.length > 0 ? password : null;
 }
 
 async function uniqueDisplayName(
@@ -36,41 +35,16 @@ async function uniqueDisplayName(
   return `commish${n}`;
 }
 
-async function resetCommissionerPasswordOnce(
-  userId: string,
-  password: string,
-) {
-  const db = getDb();
-  const t = schemaTables();
-  const done = await db
-    .select()
-    .from(t.syncRuns)
-    .where(eq(t.syncRuns.message, COMMISSIONER_PASSWORD_RESET_TOKEN));
-  if (done[0]) return;
-
-  await db
-    .update(t.users)
-    .set({
-      passwordHash: await hashPassword(password),
-      updatedAt: new Date(),
-    })
-    .where(eq(t.users.id, userId));
-  await db.insert(t.syncRuns).values({
-    id: newId(),
-    startedAt: new Date(),
-    finishedAt: new Date(),
-    ok: true,
-    message: COMMISSIONER_PASSWORD_RESET_TOKEN,
-  });
-  console.log("One-time reset: commissioner password is now the seed password");
+async function hashSeedPassword(): Promise<string | null> {
+  const password = commissionerSeedPassword();
+  return password ? hashPassword(password) : null;
 }
 
-/** Create the commissioner if missing; one-time password reset if not yet applied. */
+/** Create the commissioner if missing. Never overwrite an existing password. */
 export async function ensureCommissioner() {
   const db = getDb();
   const t = schemaTables();
   const email = commissionerSeedEmail();
-  const password = commissionerSeedPassword();
 
   const existing = await db
     .select()
@@ -94,38 +68,36 @@ export async function ensureCommissioner() {
       console.log(
         `Moved commissioner ${LEGACY_COMMISSIONER_EMAIL} → ${email}`,
       );
-      await resetCommissionerPasswordOnce(legacy[0].id, password);
       return;
     }
 
-    const id = newId();
     await db.insert(t.users).values({
-      id,
+      id: newId(),
       email,
       displayName: await uniqueDisplayName("Commissioner", email),
       role: "commissioner",
-      passwordHash: await hashPassword(password),
+      passwordHash: await hashSeedPassword(),
       createdAt: new Date(),
       updatedAt: new Date(),
     });
     console.log(
       `Created commissioner ${email} (change password at /account)`,
     );
-    await resetCommissionerPasswordOnce(id, password);
     return;
   }
 
   if (!user.passwordHash) {
+    const passwordHash = await hashSeedPassword();
+    if (!passwordHash) return;
     await db
       .update(t.users)
       .set({
-        passwordHash: await hashPassword(password),
+        passwordHash,
         updatedAt: new Date(),
       })
       .where(eq(t.users.id, user.id));
     console.log(`Set missing password for ${email}`);
   }
-  await resetCommissionerPasswordOnce(user.id, password);
 }
 
 let ensured: Promise<void> | undefined;

@@ -33,7 +33,7 @@ npm run dev
 ```
 
 - Login: http://localhost:3000/login  
-  - Commissioner (seed): `iandkaneshiro@gmail.com` / `changeme` (or `SEED_COMMISSIONER_PASSWORD`)
+  - Commissioner (seed): `iandkaneshiro@gmail.com`. Set `SEED_COMMISSIONER_PASSWORD` in `.env` before the first seed if that account has no password yet.
   - Seed prints `/setup?token=…` links for sample brothers
 - Health: http://localhost:3000/api/health
 
@@ -64,7 +64,7 @@ On boot the server applies the schema if needed. Set `SEASON_YEAR` (defaults to 
 2. Build: `npm ci --include=dev && npm run build` · Start: `npm run db:apply && npm run seed && npm run start` · Health: `/api/health`
 3. **Keep-alive (Render sleep):** free web services spin down after idle. Set an external HTTP monitor (UptimeRobot or cron-job.org) for `https://<service>.onrender.com/api/health` every **5 minutes** — that is the reliable option. Optional: add repo secret `KEEPALIVE_URL` (same URL) for the scheduled GitHub Action in `.github/workflows/keep-alive.yml` (`*/10` cron + manual dispatch). GitHub cron is **not** minute-accurate; do not rely on it alone.
 4. Set `SEASON_YEAR` and confirm `SESSION_SECRET` / `DATABASE_URL`
-5. Seed runs on boot (idempotent). First login: `iandkaneshiro@gmail.com` / `changeme`, then **Account → Change password**. If start command is set in the Render dashboard, update it to match step 2.
+5. Seed runs on boot (idempotent). Existing commissioner passwords are left unchanged. If start command is set in the Render dashboard, update it to match step 2.
 
 ## Stack
 

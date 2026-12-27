@@ -993,7 +993,7 @@ git commit -m "feat: picks, leaderboard, and account UI"
 - `POST /api/admin/setup-token` `{ userId }` → `{ url: "/setup?token=RAW", rawToken }` (show once)
 - `POST /api/admin/sync` `{ week?: number }` — sync one week or 1–18
 - `POST /api/admin/override-winner` `{ gameId, winnerTeam }` — set winner + `winnerOverride=true` (winnerTeam null clears override path carefully: set override false only if clearing intentionally; v1: set team + override true)
-- Seed: commissioner `commissioner@example.com` / password from env `SEED_COMMISSIONER_PASSWORD` default `changeme`; 2–3 player users without passwords + print setup tokens in console
+- Seed: commissioner `commissioner@example.com` / password from env `SEED_COMMISSIONER_PASSWORD` when set; 2–3 player users without passwords + print setup tokens in console
 
 - [ ] **Step 1: Implement APIs with `requireCommissioner`**
 
