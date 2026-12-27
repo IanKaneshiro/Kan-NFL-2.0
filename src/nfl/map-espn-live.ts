@@ -114,6 +114,9 @@ export function mapEspnPlay(raw: unknown): LivePlay | null {
   const start = obj(p.start);
   const end = obj(p.end);
   const type = obj(p.type);
+  // ESPN files a catch wiped out by an accepted penalty as type "Penalty" but
+  // keeps its yardsAfterCatch; those yards never happened.
+  const nullified = str(type?.text) === "Penalty";
   return {
     id,
     type: str(type?.text),
@@ -125,6 +128,7 @@ export function mapEspnPlay(raw: unknown): LivePlay | null {
     endYardLine: yardLine(end?.yardLine),
     startDownDistanceText: str(start?.downDistanceText),
     yards: num(p.statYardage),
+    yardsAfterCatch: nullified ? null : num(p.yardsAfterCatch),
     scoringPlay: p.scoringPlay === true || (num(p.scoreValue) ?? 0) > 0,
     isTurnover: p.isTurnover === true,
     isPenalty: p.isPenalty === true,
@@ -326,6 +330,31 @@ function mapBox(boxRaw: unknown): TeamBoxScore[] {
   return [...byTeam.values()];
 }
 
+export const TEAM_YAC_LABEL = "Yards After Catch";
+
+/**
+ * ESPN has no team YAC stat, so total it from the play-by-play and list it
+ * after "Passing". Skipped when the game has no YAC data at all.
+ */
+function addTeamYac(box: TeamBoxScore[], drives: LiveDrive[]) {
+  const totals = new Map<string, number>();
+  for (const d of drives) {
+    for (const p of d.plays) {
+      if (p.yardsAfterCatch == null || !p.teamId) continue;
+      totals.set(p.teamId, (totals.get(p.teamId) ?? 0) + p.yardsAfterCatch);
+    }
+  }
+  if (totals.size === 0) return;
+  for (const b of box) {
+    const stat = {
+      label: TEAM_YAC_LABEL,
+      value: String(totals.get(b.teamId) ?? 0),
+    };
+    const passing = b.stats.findIndex((s) => s.label === "Passing");
+    b.stats.splice(passing === -1 ? b.stats.length : passing + 1, 0, stat);
+  }
+}
+
 export function mapEspnGameSummary(id: string, json: unknown): LiveGameDetail {
   const root = obj(json);
   const drives = obj(root?.drives);
@@ -336,9 +365,11 @@ export function mapEspnGameSummary(id: string, json: unknown): LiveGameDetail {
     // ESPN repeats the current drive at the end of `previous` while it is live.
     .filter((d) => d.id !== currentDrive?.id)
     .reverse();
+  const box = mapBox(root?.boxscore);
+  addTeamYac(box, currentDrive ? [currentDrive, ...previous] : previous);
   return {
     id,
-    box: mapBox(root?.boxscore),
+    box,
     currentDrive,
     previousDrives: previous,
   };
