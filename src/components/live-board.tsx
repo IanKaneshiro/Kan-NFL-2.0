@@ -1144,6 +1144,8 @@ function GameCard({
   const homeLead = (home.score ?? 0) > (away.score ?? 0);
   const awayLead = (away.score ?? 0) > (home.score ?? 0);
   const highlight = live ? playHighlight(game.lastPlay) : null;
+  const [detail, setDetail] = useState<LiveGameDetail | null>(null);
+  const lastPlay = withYardsAfterCatch(game.lastPlay, detail);
 
   return (
     <article
@@ -1251,20 +1253,23 @@ function GameCard({
             possessionTeamId={s.possessionTeamId}
             isRedZone={s.isRedZone}
             driveStartYardLine={s.driveStartYardLine}
-            lastPlay={s.lastPlayInDrive ? game.lastPlay : null}
+            lastPlay={s.lastPlayInDrive ? lastPlay : null}
           />
-          {game.lastPlay && (
+          {lastPlay && (
             <div className="mt-3 rounded-xl bg-gray-900/60 px-3 py-2 ring-1 ring-gray-700/60">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[10px] font-semibold tracking-wider text-gray-500 uppercase">
                   Last play
-                  {game.lastPlay.type ? ` · ${game.lastPlay.type}` : ""}
+                  {lastPlay.type ? ` · ${lastPlay.type}` : ""}
                 </p>
                 {highlight && <HighlightBadge h={highlight} />}
               </div>
-              <p className="mt-0.5 text-sm text-gray-200">
-                {game.lastPlay.text}
-              </p>
+              <p className="mt-0.5 text-sm text-gray-200">{lastPlay.text}</p>
+              {(lastPlay.yardsAfterCatch ?? 0) > 0 && (
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  <YardsChips play={lastPlay} />
+                </div>
+              )}
             </div>
           )}
           {game.homeWinProbability != null && (
@@ -1295,7 +1300,11 @@ function GameCard({
       )}
 
       {expanded && status !== "scheduled" && (
-        <GameDetail game={game} poll={pollDetail && live} />
+        <GameDetail
+          game={game}
+          poll={pollDetail && live}
+          onDetail={setDetail}
+        />
       )}
     </article>
   );
@@ -1333,7 +1342,32 @@ function IconButton({
   );
 }
 
-function GameDetail({ game, poll }: { game: LiveGame; poll: boolean }) {
+/** The scoreboard's last play has no YAC; take it from loaded play-by-play. */
+function withYardsAfterCatch(
+  play: LivePlay | null,
+  detail: LiveGameDetail | null,
+): LivePlay | null {
+  if (!play || play.yardsAfterCatch != null || !detail) return play;
+  const drives = detail.currentDrive
+    ? [detail.currentDrive, ...detail.previousDrives]
+    : detail.previousDrives;
+  for (const d of drives) {
+    const match = d.plays.find((p) => p.id === play.id);
+    if (match) return { ...play, yardsAfterCatch: match.yardsAfterCatch };
+  }
+  return play;
+}
+
+function GameDetail({
+  game,
+  poll,
+  onDetail,
+}: {
+  game: LiveGame;
+  poll: boolean;
+  /** Must be stable: it's an effect dependency. */
+  onDetail?: (detail: LiveGameDetail) => void;
+}) {
   const [detail, setDetail] = useState<Fetched<LiveGameDetail> | null>(null);
   const [tab, setTab] = useState<"plays" | "box" | "team">("plays");
   const [boxTeamId, setBoxTeamId] = useState<string | null>(null);
@@ -1352,6 +1386,7 @@ function GameDetail({ game, poll }: { game: LiveGame; poll: boolean }) {
         if (!res.ok) setError(body.error ?? "Couldn't load plays");
         else {
           setDetail(body);
+          onDetail?.(body);
           setError(null);
         }
       } catch {
@@ -1364,7 +1399,7 @@ function GameDetail({ game, poll }: { game: LiveGame; poll: boolean }) {
       cancelled = true;
       if (t) clearTimeout(t);
     };
-  }, [game.id, poll, lastPlayId]);
+  }, [game.id, poll, lastPlayId, onDetail]);
 
   const teamFor = (id: string | null) =>
     id === game.home.id ? game.home : id === game.away.id ? game.away : null;
@@ -1720,14 +1755,28 @@ function PlayRow({ play, game }: { play: LivePlay; game: LiveGame }) {
             Penalty
           </Chip>
         )}
-        {play.yards != null && play.yards !== 0 && !play.isPenalty && (
-          <Chip className="bg-gray-700/80 text-gray-300 ring-gray-600">
-            {play.yards > 0 ? "+" : ""}
-            {play.yards} yds
-          </Chip>
-        )}
+        <YardsChips play={play} />
       </div>
     </li>
+  );
+}
+
+function YardsChips({ play }: { play: LivePlay }) {
+  const yac = play.yardsAfterCatch ?? 0;
+  return (
+    <>
+      {play.yards != null && play.yards !== 0 && !play.isPenalty && (
+        <Chip className="bg-gray-700/80 text-gray-300 ring-gray-600">
+          {play.yards > 0 ? "+" : ""}
+          {play.yards} yds
+        </Chip>
+      )}
+      {yac > 0 && (
+        <Chip className="bg-emerald-400/15 text-emerald-300 ring-emerald-400/30">
+          <span title="Yards after catch">{yac} YAC</span>
+        </Chip>
+      )}
+    </>
   );
 }
 
