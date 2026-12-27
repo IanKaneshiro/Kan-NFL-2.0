@@ -68,6 +68,21 @@ export type LivePlay = {
 
 export type LiveGameStatus = "scheduled" | "in_progress" | "final";
 
+export type LivePicker = {
+  userId: string;
+  displayName: string;
+  avatarId: string;
+};
+
+export type LiveGamePicks = {
+  /** False before kickoff: counts are shown, picker names stay hidden. */
+  revealed: boolean;
+  awayCount: number;
+  homeCount: number;
+  away: LivePicker[];
+  home: LivePicker[];
+};
+
 export type LiveGame = {
   id: string;
   kickoffAt: string;
@@ -83,6 +98,8 @@ export type LiveGame = {
   leaders: LiveLeader[];
   /** Home team's chance to win, 0–1, when ESPN provides it. */
   homeWinProbability: number | null;
+  /** League picks for this game when matched in the local database. */
+  picks?: LiveGamePicks | null;
 };
 
 export type LiveDrive = {

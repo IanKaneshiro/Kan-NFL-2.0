@@ -1,6 +1,7 @@
 import { avatarSrc, getAvatar } from "@/domain/avatars";
 
 const SIZE = {
+  xs: "h-5 w-5",
   sm: "h-7 w-7",
   md: "h-10 w-10",
   lg: "h-14 w-14",

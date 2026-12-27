@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AvatarMark } from "@/components/avatar-mark";
 import { LiveField, teamColor } from "@/components/live-field";
 import { TeamLogo } from "@/components/team-logo";
 import {
@@ -755,9 +756,114 @@ function CompactGameCard({
             {away.abbr} {away.record ?? ""} · {home.abbr} {home.record ?? ""}
           </p>
         )}
+        <CompactGamePicks game={game} />
       </div>
       {live && <WinProbability game={game} thin />}
     </article>
+  );
+}
+
+function CompactGamePicks({ game }: { game: LiveGame }) {
+  const picks = game.picks;
+  if (!picks || !picks.revealed) return null;
+  if (picks.away.length === 0 && picks.home.length === 0) return null;
+
+  const awayNames = picks.away.map((p) => p.displayName).join(", ");
+  const homeNames = picks.home.map((p) => p.displayName).join(", ");
+
+  return (
+    <div className="mt-auto grid grid-cols-2 gap-2 border-t border-gray-700/60 pt-2 text-[11px] leading-snug">
+      <div className="min-w-0" title={awayNames || undefined}>
+        <span className="font-semibold text-gray-400">
+          {game.away.abbr} ({picks.awayCount}):{" "}
+        </span>
+        <span className="line-clamp-2 text-gray-200">
+          {awayNames || "—"}
+        </span>
+      </div>
+      <div
+        className="min-w-0 border-l border-gray-700/60 pl-2"
+        title={homeNames || undefined}
+      >
+        <span className="font-semibold text-gray-400">
+          {game.home.abbr} ({picks.homeCount}):{" "}
+        </span>
+        <span className="line-clamp-2 text-gray-200">
+          {homeNames || "—"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function GamePicks({ game }: { game: LiveGame }) {
+  const picks = game.picks;
+  if (!picks || (picks.awayCount === 0 && picks.homeCount === 0)) return null;
+
+  if (!picks.revealed) {
+    return (
+      <div className="px-4 pb-3">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-gray-900/60 px-3 py-2 text-xs ring-1 ring-gray-700/60">
+          <span className="font-semibold text-gray-300 tabular-nums">
+            {game.away.abbr} · {picks.awayCount}
+          </span>
+          <span className="text-[11px] text-amber-200/80">
+            🔒 Picks revealed at kickoff
+          </span>
+          <span className="font-semibold text-gray-300 tabular-nums">
+            {picks.homeCount} · {game.home.abbr}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  const side = (
+    team: LiveTeam,
+    list: typeof picks.away,
+    count: number,
+    fallbackColor: string,
+    divider: boolean,
+  ) => (
+    <div className={divider ? "border-l border-gray-700/60 pl-3" : ""}>
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
+        <span
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ background: teamColor(team, fallbackColor, true) }}
+        />
+        <span>{team.abbr}</span>
+        <span className="text-gray-500 tabular-nums">({count})</span>
+      </div>
+      {list.length === 0 ? (
+        <p className="text-xs text-gray-500">—</p>
+      ) : (
+        <ul className="flex flex-wrap gap-1.5">
+          {list.map((p) => (
+            <li
+              key={p.userId}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gray-800 py-0.5 pr-2 pl-0.5 text-xs text-gray-100 ring-1 ring-gray-700/80"
+            >
+              <AvatarMark avatarId={p.avatarId} size="xs" />
+              <span className="max-w-[9rem] truncate">{p.displayName}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="px-4 pb-3">
+      <div className="rounded-xl bg-gray-900/60 px-3 py-2.5 ring-1 ring-gray-700/60">
+        <p className="mb-2 text-[10px] font-semibold tracking-wider text-gray-500 uppercase">
+          League picks
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          {side(game.away, picks.away, picks.awayCount, "#0369a1", false)}
+          {side(game.home, picks.home, picks.homeCount, "#047857", true)}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1175,6 +1281,8 @@ function GameCard({
         </div>
       )}
 
+      <GamePicks game={game} />
+
       {status !== "scheduled" && onToggleExpanded && (
         <button
           type="button"
@@ -1228,6 +1336,7 @@ function IconButton({
 function GameDetail({ game, poll }: { game: LiveGame; poll: boolean }) {
   const [detail, setDetail] = useState<Fetched<LiveGameDetail> | null>(null);
   const [tab, setTab] = useState<"plays" | "box" | "team">("plays");
+  const [boxTeamId, setBoxTeamId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Refetch when the board shows a new last play, not only on the timer.
   const lastPlayId = game.lastPlay?.id ?? null;
@@ -1278,6 +1387,7 @@ function GameDetail({ game, poll }: { game: LiveGame; poll: boolean }) {
   const box = [game.away, game.home]
     .map((t) => ({ team: t, box: detail.box.find((b) => b.teamId === t.id) }))
     .filter((x) => x.box != null);
+  const selectedBox = box.find((x) => x.team.id === boxTeamId) ?? box[0] ?? null;
 
   return (
     <div className="border-t border-gray-700/80 bg-gray-900/40 px-3 py-3 sm:px-4">
@@ -1333,27 +1443,60 @@ function GameDetail({ game, poll }: { game: LiveGame; poll: boolean }) {
         ))}
 
       {tab === "box" &&
-        (box.length === 0 ? (
+        (!selectedBox ? (
           <p className="py-2 text-sm text-gray-400">No box score yet.</p>
         ) : (
-          <div className="space-y-4">
-            {box.map(({ team, box: b }) => (
-              <section key={team.id}>
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-white">
-                  <TeamLogo abbr={team.abbr} size="sm" />
-                  {team.name || team.abbr}
-                </h3>
-                <div className="space-y-3">
-                  {b!.categories.map((c) => (
-                    <BoxTable
-                      key={c.name}
-                      category={c}
-                      color={teamColor(team, "#374151", true)}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
+          <div>
+            {box.length > 1 && (
+              <div
+                className="mb-3 flex rounded-lg bg-gray-800/90 p-0.5 ring-1 ring-gray-700"
+                role="tablist"
+                aria-label="Box score team"
+              >
+                {box.map(({ team }) => {
+                  const active = team.id === selectedBox.team.id;
+                  return (
+                    <button
+                      key={team.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setBoxTeamId(team.id)}
+                      style={
+                        active
+                          ? {
+                              boxShadow: `inset 0 -2px 0 ${teamColor(team, "#10b981", true)}`,
+                            }
+                          : undefined
+                      }
+                      className={`flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                        active
+                          ? "bg-gray-700/90 text-white"
+                          : "text-gray-400 hover:text-white"
+                      }`}
+                    >
+                      <TeamLogo abbr={team.abbr} size="sm" />
+                      <span className="truncate">{team.name || team.abbr}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {selectedBox.box!.categories.length === 0 ? (
+              <p className="py-2 text-sm text-gray-400">
+                No player stats for {selectedBox.team.name || selectedBox.team.abbr} yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {selectedBox.box!.categories.map((c) => (
+                  <BoxTable
+                    key={c.name}
+                    category={c}
+                    color={teamColor(selectedBox.team, "#374151", true)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         ))}
 
